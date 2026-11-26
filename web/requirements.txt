@@ -1,0 +1,2 @@
+onnxruntime==1.20.1
+numpy<2.3

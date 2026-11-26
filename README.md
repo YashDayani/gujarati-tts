@@ -17,7 +17,7 @@ It is a Gujarati version of [tiny-voca](https://github.com/n4ze3m/tiny-voca) by 
 | Training | Fine-tuned from the English tiny-voca weights for 25,000 steps on 1.5 h of checked speech |
 | Speed | ~5 s of audio in 0.15 s (PyTorch) / 0.05 s (ONNX) on an Apple M-series CPU |
 
-**Listen first:** [`samples/`](samples/).
+**Try it online: [gujarati-tts.vercel.app](https://gujarati-tts.vercel.app)**. Or listen first: [`samples/`](samples/).
 
 ---
 
@@ -76,6 +76,7 @@ Full guide: [docs/TRAINING.md](docs/TRAINING.md).
 | [`dataset/`](dataset/) | The training data: checked clips with their text, as Parquet |
 | [`voice/`](voice/) | The 8 reference recordings the voice comes from, with their transcripts |
 | [`demo/`](demo/) | The local web app for testing the model |
+| [`web/`](web/) | The online demo at [gujarati-tts.vercel.app](https://gujarati-tts.vercel.app) (ONNX only, deploys to Vercel) |
 | [`src/gujarati_voca/`](src/gujarati_voca/) | Gujarati text to phonemes: rules, numbers, the 69-symbol inventory, a pronunciation list |
 | [`corpus/`](corpus/) | The 8,324 sentences the training speech is generated from |
 | [`pipeline/run_all.sh`](pipeline/run_all.sh) | The whole pipeline in one resumable script |
