@@ -1,0 +1,3 @@
+# Pronunciation fixes. One per line: word<TAB>how to say it<TAB>optional note
+# "How to say it" is a Gujarati respelling, or exact phones between slashes: /k r i ʃ n a/
+# Endings are handled: an entry for ગુજરાત also fixes ગુજરાતમાં, ગુજરાતનો, ...

@@ -1,0 +1,9 @@
+.venv/
+.venv-*/
+demo/.venv/
+third_party/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+*.wav.tmp

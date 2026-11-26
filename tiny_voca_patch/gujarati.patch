@@ -1,0 +1,201 @@
+diff --git a/src/tiny_voca/align.py b/src/tiny_voca/align.py
+index b0ff756..c000744 100644
+--- a/src/tiny_voca/align.py
++++ b/src/tiny_voca/align.py
+@@ -33,7 +33,7 @@ from dataclasses import dataclass
+ import math
+ import numpy as np
+ 
+-from .text import PHONE_SET, PUNCTUATION, SP, UNK, VOICELESS, VOWEL_SET
++from .text import ALIGNER_LABELS, PHONE_SET, PUNCTUATION, SP, UNK, VOICELESS, VOWEL_SET
+ 
+ ALIGNER_MODEL = "facebook/wav2vec2-lv-60-espeak-cv-ft"
+ ALIGNER_RATE = 16000
+@@ -43,7 +43,7 @@ ALIGNMENT_VERSION = 2
+ PAUSING = (",", ".", "?", "!", ";", ":", "—", "…")
+ # Every inventory phone is a label of the recogniser (checked when it loads);
+ # only the unknown-phone token needs a stand-in.
+-ALIGNER_LABEL_FALLBACK = {UNK: "<unk>"}
++ALIGNER_LABEL_FALLBACK = {UNK: "<unk>", **ALIGNER_LABELS}
+ 
+ 
+ @dataclass(frozen=True)
+@@ -265,7 +265,7 @@ class PhoneRecognizer:
+         self.blank = int(self.model.config.pad_token_id)
+         self.name = name
+         self.revision = vocabulary.parent.name   # snapshot directory = commit hash
+-        missing = [p for p in sorted(PHONE_SET) if p not in self.vocabulary and p not in ALIGNER_LABEL_FALLBACK]
++        missing = [p for p in sorted(PHONE_SET) if p not in self.vocabulary and ALIGNER_LABEL_FALLBACK.get(p) not in self.vocabulary]
+         if missing:
+             raise ValueError(f"recogniser has no label for inventory phones {missing}")
+ 
+diff --git a/src/tiny_voca/config.py b/src/tiny_voca/config.py
+index 735fe4e..4c0e115 100644
+--- a/src/tiny_voca/config.py
++++ b/src/tiny_voca/config.py
+@@ -2,6 +2,8 @@ from dataclasses import asdict, dataclass
+ import hashlib
+ import json
+ 
++from .text import GUJARATI, SYMBOLS as _SYMBOLS
++
+ CHECKPOINT_FORMAT = 4  # 2-3: byte tokens + learned aligner (rejected explicitly).
+ ANNOTATION_VERSION = 3
+ 
+@@ -19,9 +21,9 @@ class Config:
+     n_mels: int = 80
+     f0_min: float = 50.0
+     f0_max: float = 600.0
+-    speakers: tuple[str, ...] = ("F2", "M2")
+-    # Phoneme tokens from tiny_voca.text.SYMBOLS (front-end version 3).
+-    vocab_size: int = 76
++    speakers: tuple[str, ...] = ("NEHA", "YASH") if GUJARATI else ("F2", "M2")
++    # Phoneme tokens from tiny_voca.text.SYMBOLS: 76 for English, 69 for Gujarati.
++    vocab_size: int = len(_SYMBOLS)
+     # Text encoder and frame-level transformer.
+     channels: int = 192
+     heads: int = 4
+diff --git a/src/tiny_voca/infer.py b/src/tiny_voca/infer.py
+index b0b7bc4..7814029 100644
+--- a/src/tiny_voca/infer.py
++++ b/src/tiny_voca/infer.py
+@@ -10,9 +10,10 @@ from .text import FRONTEND_VARIABLE, FRONTENDS, NothingToPronounce, frontend_fin
+ # The loudest sample of the audio that ``speak_text`` and the command return.
+ PEAK = 0.99
+ # Said when no sentence of a text could be read. The browser demo says the same.
+-ENGLISH_ONLY = "tiny-voca only reads English for now"
++ENGLISH_ONLY = ("this model reads Gujarati only" if os.environ.get("TINY_VOCA_FRONTEND") == "gujarati"
++                else "tiny-voca only reads English for now")
+ _SPACE = re.compile("[\\s" + chr(0xFEFF) + "]+")    # JavaScript's \s, which the demo uses, takes U+FEFF too
+-_SENTENCE_END = re.compile(r"""(?:(?<=[.!?…])|(?<=[.!?…]["')\]]))\s+(?=["'(\[]?[A-Z0-9])""")
++_SENTENCE_END = re.compile(r"""(?:(?<=[.!?…।])|(?<=[.!?…।]["')\]]))\s+(?=["'(\[]?[A-Z0-9\u0A80-\u0AFF])""")
+ _NOT_AN_END = re.compile(r"(?:\b(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|etc|no|inc|ltd|co|e\.g|i\.e|a\.m|p\.m)|\b[A-Z])\.$",
+                          re.IGNORECASE | re.ASCII)
+ _CLAUSE_END = re.compile(r"(?<=[,;:—])\s+")
+@@ -74,7 +75,7 @@ def finished(text):
+         return text
+     last = _SPACE.split(body)[-1]
+     if any(char.isalnum() for char in last):
+-        marked = last.rstrip(_CLOSING)[-1:] in tuple(".!?…,;:")
++        marked = last.rstrip(_CLOSING)[-1:] in tuple(".!?…,;:।")
+     else:
+         marked = any(char in ".!?…" for char in last) or last in (",", ";", ":")
+     return text if marked else body + "."
+@@ -174,7 +175,7 @@ def main():
+     source = parser.add_mutually_exclusive_group(required=True)
+     source.add_argument("--text", help="Text of any length; it is read sentence by sentence")
+     source.add_argument("--text-file", type=Path, help="Read the text from a file (UTF-8)")
+-    parser.add_argument("--voice", choices=("F2", "M2"), default="F2")
++    parser.add_argument("--voice", help="A voice of the checkpoint (default: its first voice)")
+     parser.add_argument("--output", type=Path, required=True)
+     parser.add_argument("--speed", type=float, default=1)
+     parser.add_argument("--pitch-shift", type=float, default=0, help="Added to log F0 (0.058 is about one semitone)")
+@@ -190,6 +191,9 @@ def main():
+     elif FRONTEND_VARIABLE not in os.environ:
+         match_frontend(args.checkpoint)
+     model = load_model(args.checkpoint, args.device, check_frontend=not args.allow_frontend_mismatch)
++    args.voice = args.voice or model.config.speakers[0]
++    if args.voice not in model.config.speakers:
++        parser.error(f"--voice must be one of {model.config.speakers}")
+     text = args.text if args.text is not None else args.text_file.read_text(encoding="utf-8")
+     try:
+         raw, spoken = speak_text(model, text, args.voice, args.speed, args.pitch_shift, pitch_range=args.pitch_range, peak=None)
+diff --git a/src/tiny_voca/model.py b/src/tiny_voca/model.py
+index ac6dd18..3e34131 100644
+--- a/src/tiny_voca/model.py
++++ b/src/tiny_voca/model.py
+@@ -123,6 +123,10 @@ def pulse_train(f0, sample_rate, hop, limit=0.47, phase=None):
+     sin((K+1/2)x) / (2 sin(x/2)) - 1/2; the top harmonic fades in and out so the
+     signal stays continuous while the pitch glides. Float64 keeps the phase exact.
+     """
++    if f0.device.type == "mps":
++        # Apple GPUs have no float64; the phase sum runs on the CPU (gradients still flow).
++        cpu_phase = phase.cpu() if phase is not None else None
++        return pulse_train(f0.cpu(), sample_rate, hop, limit, cpu_phase).to(f0.device)
+     frames = f0.shape[1]
+     knots = torch.log(f0.double().clamp_min(1.0))
+     knots = torch.cat((knots, knots[:, -1:]), dim=1)
+diff --git a/src/tiny_voca/text.py b/src/tiny_voca/text.py
+index a1f4484..7a320e3 100644
+--- a/src/tiny_voca/text.py
++++ b/src/tiny_voca/text.py
+@@ -41,11 +41,14 @@ import unicodedata
+ FRONTEND_VERSION = 3
+ ESPEAK_VOICE = "en-us"
+ SEPARATOR = "_"
+-FRONTENDS = ("espeak", "own")
+ FRONTEND_VARIABLE = "TINY_VOCA_FRONTEND"
+ _frontend = os.environ.get(FRONTEND_VARIABLE, "espeak")
++# "gujarati" has its own phoneme inventory, so it is chosen once per process with
++# TINY_VOCA_FRONTEND=gujarati before this module is imported, never switched.
++GUJARATI = _frontend == "gujarati"
++FRONTENDS = ("gujarati",) if GUJARATI else ("espeak", "own")
+ if _frontend not in FRONTENDS:
+-    raise ValueError(f"{FRONTEND_VARIABLE} must be one of {FRONTENDS}, not {_frontend!r}")
++    raise ValueError(f"{FRONTEND_VARIABLE} must be one of ('espeak', 'own', 'gujarati'), not {_frontend!r}")
+ 
+ PAD, BOS, EOS, SP, UNK = "<pad>", "<bos>", "<eos>", "<sp>", "<unk>"
+ SPECIALS = (PAD, BOS, EOS, SP, UNK)
+@@ -62,6 +65,21 @@ SYMBOL_TO_ID = {symbol: index for index, symbol in enumerate(SYMBOLS)}
+ PHONE_SET = frozenset(PHONES)
+ PHONE_IDS = frozenset(SYMBOL_TO_ID[p] for p in PHONES) | {SYMBOL_TO_ID[UNK]}
+ VOICELESS = frozenset(("p", "t", "k", "f", "θ", "s", "ʃ", "h", "tʃ", "ʔ"))
++# Aligner label of each phone that is not itself a label of the recogniser.
++ALIGNER_LABELS = {}
++if GUJARATI:
++    import gujarati_voca
++    if tuple(gujarati_voca.SYMBOLS[:len(SPECIALS + PUNCTUATION)]) != SPECIALS + PUNCTUATION:
++        raise RuntimeError("gujarati_voca must keep tiny-voca's specials and punctuation first")
++    CONSONANTS, VOWELS = tuple(gujarati_voca.CONSONANTS), tuple(gujarati_voca.VOWELS)
++    PHONES = CONSONANTS + VOWELS
++    SYMBOLS = tuple(gujarati_voca.SYMBOLS)
++    SYMBOL_TO_ID = {symbol: index for index, symbol in enumerate(SYMBOLS)}
++    PHONE_SET = frozenset(PHONES)
++    PHONE_IDS = frozenset(SYMBOL_TO_ID[p] for p in PHONES) | {SYMBOL_TO_ID[UNK]}
++    VOICELESS = frozenset(gujarati_voca.VOICELESS)
++    ALIGNER_LABELS = dict(gujarati_voca.ALIGNER_LABELS)
++    FALLBACK = {}
+ VOWEL_SET = frozenset(VOWELS)
+ STRESS_MARKS = {"ˈ": 1, "ˌ": 2}
+ 
+@@ -108,6 +126,8 @@ def set_frontend(name):
+     """Select the phonemizer for this process. Tokens of the two front ends
+     must not be mixed: annotations and checkpoints record which one made them."""
+     global _frontend
++    if GUJARATI and name != "gujarati":
++        raise ValueError("this process uses the Gujarati inventory; unset TINY_VOCA_FRONTEND for English")
+     if name not in FRONTENDS:
+         raise ValueError(f"front end must be one of {FRONTENDS}, not {name!r}")
+     _frontend = name
+@@ -124,6 +144,10 @@ def _dizione():
+ 
+ 
+ def frontend_identity():
++    if _frontend == "gujarati":
++        info = gujarati_voca.identity()
++        return {"frontend_version": info["version"], "phonemizer": "gujarati_voca", "symbols": list(SYMBOLS),
++                "rules": info["fingerprint"]}
+     if _frontend == "own":
+         phonemizer = _dizione()
+         return {"frontend_version": phonemizer.VERSION, "phonemizer": "dizione", "symbols": list(SYMBOLS)}
+@@ -134,6 +158,8 @@ def frontend_identity():
+ def frontend_runtime():
+     """What an annotation run records about the exact program behind its
+     tokens: the eSpeak version, or the fingerprint of the phonemizer build."""
++    if _frontend == "gujarati":
++        return {"phonemizer": gujarati_voca.identity()["fingerprint"]}
+     if _frontend == "own":
+         return {"phonemizer": _dizione().identity()["fingerprint"]}
+     return {"espeak_version": espeak_version()}
+@@ -269,6 +295,11 @@ def tokenize(pieces):
+ def phonemize(text):
+     if not isinstance(text, str) or not text.strip():
+         raise ValueError("text must not be empty")
++    if _frontend == "gujarati":
++        try:
++            return tokenize(gujarati_voca.pieces(text))
++        except gujarati_voca.NothingToPronounce as error:
++            raise NothingToPronounce(str(error)) from error
+     if _frontend == "own":
+         return tokenize(_dizione().pieces(text))
+     pieces = []

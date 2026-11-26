@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gujarati-voca"
+version = "0.1.0"
+description = "Gujarati text-to-speech: phonemizer, synthetic-data pipeline and a small tiny-voca model"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+# Text corpus building (runs anywhere).
+corpus = ["pyarrow>=15", "huggingface-hub>=0.34,<2"]
+# Audio generation, ASR filtering and packaging (GPU machine).
+generate = ["torch>=2.4,<3", "transformers>=4.46", "soundfile>=0.12", "soxr>=0.3", "pyarrow>=15", "numpy>=1.24", "sentencepiece"]
+dev = ["pytest>=8"]
+# Running the trained model (see demo/ and docs/USING_THE_MODEL.md).
+infer = ["torch>=2.2", "numpy", "soundfile", "onnxruntime"]
+
+[project.urls]
+Repository = "https://github.com/YashDayani/gujarati-tts"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gujarati_voca = ["data/*.tsv"]

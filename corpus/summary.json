@@ -1,0 +1,17 @@
+{
+ "sentences_seen": 5028742,
+ "common_word_sentences": 829135,
+ "selection_pool": 127160,
+ "duplicates": 120081,
+ "train": 7000,
+ "validation": 80,
+ "test": 80,
+ "questions_or_exclamations": 583,
+ "characters_train": 364751,
+ "phone_pairs_covered": "1383 of 1385 seen in the candidate pool",
+ "estimated_training_hours_both_voices": 15.6,
+ "by_source": {
+  "sangraha": 6674,
+  "wikipedia": 326
+ }
+}

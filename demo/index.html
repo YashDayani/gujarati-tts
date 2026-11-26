@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gujarati Voice Test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1c1a; --muted: #6b6862; --line: #e4e1da;
+    --accent: #c2410c; --accent-ink: #ffffff; --soft: #fbeee6; --error: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151413; --card: #1f1e1c; --ink: #f1efea; --muted: #a29e96; --line: #34322e;
+            --accent: #f97316; --accent-ink: #1b0d03; --soft: #2a1d14; --error: #f97066; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 Inter, "Noto Sans Gujarati", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  textarea { width: 100%; min-height: 130px; resize: vertical; border: 1px solid var(--line); border-radius: 10px;
+             padding: 12px 14px; background: transparent; color: var(--ink);
+             font: 20px/1.6 "Noto Sans Gujarati", sans-serif; }
+  textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
+  .chip { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px;
+          padding: 5px 12px; font: 14px "Noto Sans Gujarati", sans-serif; cursor: pointer; }
+  .chip:hover { background: var(--soft); }
+  .label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .voices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
+  .voice { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 10px;
+           padding: 10px; font: 500 15px Inter, sans-serif; cursor: pointer; }
+  .voice[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+  .sliders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px; }
+  .slider output { float: right; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 500; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  select { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: var(--card);
+           color: var(--ink); font: 14px Inter, sans-serif; }
+  .go { margin-left: auto; border: 0; border-radius: 10px; padding: 11px 26px; background: var(--accent);
+        color: var(--accent-ink); font: 600 15px Inter, sans-serif; cursor: pointer; }
+  .go:disabled { opacity: .55; cursor: progress; }
+  .result { margin-top: 16px; }
+  audio { width: 100%; margin-top: 4px; }
+  .meta { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .meta a { color: var(--accent); }
+  details { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .phones { font-family: ui-monospace, Menlo, monospace; white-space: pre-wrap; margin-top: 6px; color: var(--ink); }
+  .error { color: var(--error); margin-top: 14px; }
+  h2 { font-size: 15px; margin: 28px 0 10px; }
+  .history { display: grid; gap: 10px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .item .t { font: 15px "Noto Sans Gujarati", sans-serif; margin-bottom: 4px; }
+  @media (max-width: 560px) { .sliders { grid-template-columns: 1fr; } .go { width: 100%; margin: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gujarati voice test</h1>
+  <p class="sub">Type Gujarati text and hear it in your trained voice. Runs on this computer only.</p>
+
+  <div class="card">
+    <textarea id="text" aria-label="Gujarati text">નમસ્તે! હું ગુજરાતી બોલું છું. આજે હવામાન ખૂબ સરસ છે, ચાલો ફરવા જઈએ?</textarea>
+    <div class="examples" id="examples"></div>
+
+    <div class="label">Voice</div>
+    <div class="voices" id="voices"></div>
+
+    <div class="sliders">
+      <label class="slider"><div class="label">Liveliness <output id="rangeOut">1.2</output></div>
+        <input id="range" type="range" min="0.6" max="1.8" step="0.1" value="1.2">
+        <div class="hint">How much the pitch moves (1.0 = as trained)</div></label>
+      <label class="slider"><div class="label">Speed <output id="speedOut">1.0</output></div>
+        <input id="speed" type="range" min="0.6" max="1.6" step="0.05" value="1.0">
+        <div class="hint">Higher is faster</div></label>
+      <label class="slider"><div class="label">Pitch <output id="shiftOut">0</output></div>
+        <input id="shift" type="range" min="-6" max="6" step="1" value="0">
+        <div class="hint">Semitones up or down</div></label>
+    </div>
+
+    <div class="row">
+      <label class="hint" for="engine">Model file</label>
+      <select id="engine">
+        <option value="pytorch">gujarati-voca.pt (PyTorch)</option>
+        <option value="onnx">gujarati-voca.onnx (ONNX, as in a browser)</option>
+      </select>
+      <button class="go" id="go">Speak</button>
+    </div>
+
+    <div class="result" id="result" hidden>
+      <audio id="audio" controls></audio>
+      <div class="meta" id="meta"></div>
+      <details><summary>Sounds the model read</summary><div class="phones" id="phones"></div></details>
+    </div>
+    <div class="error" id="error" hidden></div>
+  </div>
+
+  <h2 id="historyTitle" hidden>Earlier tries</h2>
+  <div class="history" id="history"></div>
+</main>
+
+<script>
+const EXAMPLES = [
+  "કેમ છો? બધું બરાબર છે ને?",
+  "અરે વાહ! આજે તો ખરેખર મજા આવી ગઈ!",
+  "આ સમાચાર સાંભળીને મન ખૂબ ભારે થઈ ગયું.",
+  "મારો ફોન નંબર ૯૮૭૬૫ ૪૩૨૧૦ છે.",
+  "કાલે સવારે દસ વાગ્યે મીટિંગ છે, સમયસર આવજો.",
+  "ગુજરાત ભારતના પશ્ચિમ કિનારે આવેલું એક સુંદર રાજ્ય છે.",
+];
+const NAMES = { NEUTRAL: "Neutral", HAPPY: "Happy", SERIOUS: "Serious" };
+const $ = (id) => document.getElementById(id);
+let voice = null, lastUrl = null;
+
+for (const text of EXAMPLES) {
+  const chip = document.createElement("button");
+  chip.className = "chip"; chip.textContent = text;
+  chip.onclick = () => { $("text").value = text; speak(); };
+  $("examples").append(chip);
+}
+for (const [input, out] of [["range", "rangeOut"], ["speed", "speedOut"], ["shift", "shiftOut"]]) {
+  $(input).oninput = () => { $(out).textContent = $(input).value; };
+}
+
+fetch("/api/info").then((r) => r.json()).then((info) => {
+  info.voices.forEach((name, index) => {
+    const button = document.createElement("button");
+    button.className = "voice";
+    button.textContent = NAMES[name.split("_").pop()] || name;
+    button.setAttribute("aria-pressed", index === 0);
+    button.onclick = () => {
+      voice = name;
+      document.querySelectorAll(".voice").forEach((b) => b.setAttribute("aria-pressed", b === button));
+    };
+    $("voices").append(button);
+  });
+  voice = info.voices[0];
+  if (!info.onnx) {
+    $("engine").querySelector('[value="onnx"]').disabled = true;
+    $("engine").title = "ONNX file could not be loaded: " + info.onnx_error;
+  }
+});
+
+async function speak() {
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("go").disabled = true; $("go").textContent = "Speaking…"; $("error").hidden = true;
+  try {
+    const response = await fetch("/api/speak", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice, engine: $("engine").value, pitch_range: +$("range").value,
+                             speed: +$("speed").value, pitch_shift: +$("shift").value }),
+    });
+    if (!response.ok) throw new Error((await response.json()).error || response.statusText);
+    const info = JSON.parse(response.headers.get("X-Info"));
+    const url = URL.createObjectURL(await response.blob());
+    if (lastUrl) addHistory(lastUrl);
+    lastUrl = { url, text, label: describe(info) };
+    $("audio").src = url; $("audio").play();
+    $("result").hidden = false;
+    $("meta").innerHTML = describe(info) + ` · <a href="${url}" download="gujarati-voice.wav">Download</a>`;
+    $("phones").textContent = info.phones.join("\n");
+  } catch (error) {
+    $("error").textContent = error.message; $("error").hidden = false;
+  } finally {
+    $("go").disabled = false; $("go").textContent = "Speak";
+  }
+}
+
+function describe(info) {
+  const v = NAMES[voice.split("_").pop()] || voice;
+  return `${v} · liveliness ${$("range").value} · speed ${$("speed").value} · ${info.engine === "onnx" ? "ONNX" : "PyTorch"}` +
+         ` · ${info.seconds}s of audio made in ${info.took}s`;
+}
+
+function addHistory(entry) {
+  $("historyTitle").hidden = false;
+  const item = document.createElement("div");
+  item.className = "item";
+  item.innerHTML = `<div class="t"></div><div class="meta"></div><audio controls src="${entry.url}"></audio>`;
+  item.querySelector(".t").textContent = entry.text;
+  item.querySelector(".meta").textContent = entry.label;
+  $("history").prepend(item);
+}
+
+$("go").onclick = speak;
+$("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) speak(); });
+</script>
+</body>
+</html>
